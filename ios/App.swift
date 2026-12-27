@@ -133,6 +133,12 @@ final class Main: UIViewController, WKUIDelegate, WKNavigationDelegate, WKScript
         case "shot": r.shot(done)
         case "status": r.status.text = m["t"] as? String; done(nil, nil)
         case "state": r.state(m); done(nil, nil)
+        #if targetEnvironment(simulator)
+        case "zoom":
+            r.web.scrollView.setZoomScale(2, animated: false)
+            r.web.scrollView.setContentOffset(CGPoint(x: 150, y: 60), animated: false)
+            done(nil, nil)
+        #endif
         default: done(nil, "inconnu")
         }
     }
@@ -166,7 +172,7 @@ final class Main: UIViewController, WKUIDelegate, WKNavigationDelegate, WKScript
         let lien = null; if (code) { const t1 = performance.now(); await window.bulleLink(code); const m = Q('#dlg .msg').innerText; Q('#dlg').close(); await W(500); Q('#one').click(); await W(1000); while (!Q('#prog').hidden && performance.now() - t1 < 120000) await W(300); await W(1500); lien = { msg: m, choisi: Q('#eng').value, par: Q('#by').innerText, fr: dump().map(x => x[1]), note: Q('#note').innerText, sec: (performance.now() - t1) / 1000 }; }
         const nat = m => webkit.messageHandlers.site.postMessage(m); let site = {}; try { Q('#eng').value = ''; Q('#eng').onchange({ target: Q('#eng') }); await W(500); Q('#dlg').close(); Q('#tl').click(); await W(300); const u = Q('#live input[type=url]'); u.value = 'http://127.0.0.1:9922/index.html'; u.parentNode.querySelector('button').click(); await W(5000);
         const T2 = performance.now(); await window.bulleSite({ t: 'go' }); site.msg = window.bulleLast(); site.sec = (performance.now() - T2) / 1000; site.n = await nat({ op: 'run', js: '__b.count()' }); site.vue = await nat({ op: 'run', js: 'JSON.stringify([innerWidth, visualViewport.width, visualViewport.scale, document.documentElement.clientWidth])' });
-        await window.bulleSite({ t: 'auto' }); await W(1500); await nat({ op: 'run', js: "document.querySelector('#s').scrollTop = 1500" }); for (let i = 0; i < 60 && site.n2 !== site.n; i++) { await W(500); site.n2 = await nat({ op: 'run', js: '__b.count()' }); if (site.n2 > site.n) break; } await W(1500); site.auto = window.bulleLast(); await window.bulleSite({ t: 'auto' }); await nat({ op: 'run', js: "document.querySelector('#s').scrollTop = 0" }); } catch (e) { site.err = String(e?.message || e); }
+        await window.bulleSite({ t: 'auto' }); await W(1500); await nat({ op: 'run', js: "document.querySelector('#s').scrollTop = 1500" }); for (let i = 0; i < 60; i++) { await W(500); site.n2 = await nat({ op: 'run', js: '__b.count()' }); if (site.n2 > site.n) break; } await W(1500); site.auto = window.bulleLast(); await window.bulleSite({ t: 'auto' }); await nat({ op: 'run', js: "document.querySelector('#s').scrollTop = 0" }); await W(800); await nat({ op: 'zoom' }); await W(1500); await window.bulleSite({ t: 'go' }); await W(500); site.zoom = [window.bulleLast(), await nat({ op: 'run', js: 'JSON.stringify([visualViewport.scale, visualViewport.offsetLeft, visualViewport.offsetTop, visualViewport.width])' })]; } catch (e) { site.err = String(e?.message || e); }
         return JSON.stringify({ site, lien, sec, iso: self.crossOriginIsolated, cpu: navigator.hardwareConcurrency, size: [innerWidth, innerHeight], pages: [a, b], fonts, dlg, toast: Q('#toast').innerText, note: Q('#note').innerText, errs, ua: navigator.userAgent });
         """
         web.callAsyncJavaScript(js, arguments: ["code": ProcessInfo.processInfo.environment["BULLE_LINK"] ?? ""], in: nil, in: .page) { r in

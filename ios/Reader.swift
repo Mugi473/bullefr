@@ -41,7 +41,7 @@ final class Reader: UIView, WKNavigationDelegate, WKUIDelegate, WKScriptMessageH
         func icon(_ b: UIButton, _ n: String, _ label: String, _ f: @escaping () -> Void) {
             b.configuration?.image = UIImage(systemName: n, withConfiguration: UIImage.SymbolConfiguration(pointSize: 16, weight: .medium))
             b.configuration?.baseForegroundColor = .white
-            b.configuration?.contentInsets = .init(top: 8, leading: 10, bottom: 8, trailing: 10)
+            b.configuration?.contentInsets = .init(top: 8, leading: 8, bottom: 8, trailing: 8)
             b.accessibilityLabel = label
             b.addAction(UIAction { _ in f() }, for: .touchUpInside)
         }
@@ -59,6 +59,7 @@ final class Reader: UIView, WKNavigationDelegate, WKUIDelegate, WKScriptMessageH
         go.configuration?.title = "Traduire"
         go.configuration?.baseBackgroundColor = red
         go.addAction(UIAction { [weak self] _ in self?.event(["t": "go"]) }, for: .touchUpInside)
+        for b in [auto, go] { b.configuration?.contentInsets = .init(top: 8, leading: 10, bottom: 8, trailing: 10); b.configuration?.titleLineBreakMode = .byClipping }
         for b in [close, back, again, pick, orig, auto, go] { b.setContentCompressionResistancePriority(.required, for: .horizontal); b.heightAnchor.constraint(greaterThanOrEqualToConstant: 40).isActive = true }
 
         status.font = .systemFont(ofSize: 13)
@@ -69,7 +70,7 @@ final class Reader: UIView, WKNavigationDelegate, WKUIDelegate, WKScriptMessageH
         let space = UIView()
         space.setContentHuggingPriority(.init(1), for: .horizontal)
         let info = UIStackView(arrangedSubviews: [spin, status]); info.spacing = 8
-        let bar = UIStackView(arrangedSubviews: [close, back, again, space, pick, orig, auto, go]); bar.spacing = 6
+        let bar = UIStackView(arrangedSubviews: [close, back, again, space, pick, orig, auto, go]); bar.spacing = 4
         for v in [web, info, bar] as [UIView] { v.translatesAutoresizingMaskIntoConstraints = false; addSubview(v) }
         let g = safeAreaLayoutGuide
         NSLayoutConstraint.activate([
