@@ -12,5 +12,5 @@ one() { local nom=$1 motif=$2 D T C
   cp ~/Library/Logs/DiagnosticReports/BulleFR* out/essais/ 2>/dev/null; cp "$C"/Documents/Traduits/*/*.cbz "out/essais/$nom.cbz" 2>/dev/null
   # retour d'arrière-plan
   xcrun simctl launch "$D" com.apple.mobilesafari >/dev/null 2>&1; sleep 6; xcrun simctl launch "$D" fr.bullefr.app >/dev/null; sleep 4; xcrun simctl io "$D" screenshot "out/essais/$nom-retour.png" >/dev/null 2>&1; xcrun simctl shutdown "$D"; }
-one iphone '^iPhone 1[4-9] Pro$'
-one ipad '^iPad Pro.*(12.9|13)-inch'
+one iphone '^iPhone 14 Pro$'
+one ipad '^iPad Pro .12.9-inch. .5th'
