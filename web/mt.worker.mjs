@@ -1,0 +1,13 @@
+import create from './lib/bergamot.mjs'; import { createMT } from './mt-engine.mjs'; import { prep, post } from './text.mjs';
+let tr; const get = async f => (await fetch(f)).arrayBuffer();
+// Répliques très courantes que la traduction mot à mot rate souvent
+const FIX = { "look out": "Attention", "watch out": "Attention", "no way": "Pas possible", "what the hell": "C'est quoi ce délire", "what the": "Qu'est-ce que", "hang in there": "Tiens bon", "get him": "Attrapez-le", "get her": "Attrapez-la", "get them": "Attrapez-les", "damn": "Bon sang", "damn it": "Bon sang", "dammit": "Bon sang", "you bastard": "Espèce d'enfoiré", "bastard": "Enfoiré", "bring it on": "Amène-toi", "come on": "Allez", "whoa": "Ouah", "wow": "Waouh", "oh no": "Oh non", "seriously": "Sérieusement", "for real": "Sérieux", "i got it": "J'ai compris", "got it": "Compris", "leave it to me": "Laisse-moi faire", "i'm home": "Je suis rentré", "welcome back": "Bon retour", "let's go": "Allons-y", "here i go": "J'y vais", "here goes": "C'est parti", "wait": "Attends", "hold on": "Attends", "shut up": "La ferme", "gotcha": "Je t'ai eu", "my bad": "Désolé", "never mind": "Laisse tomber", "to be continued": "À suivre", "the end": "Fin", "yeah": "Ouais", "yep": "Ouais", "nope": "Nan", "sigh": "Soupir", "gulp": "Glups", "ugh": "Pfff", "tch": "Tss", "hmph": "Hmpf", "huh": "Hein", "eh": "Hein", "what": "Quoi", "why": "Pourquoi", "stop it": "Arrête", "cut it out": "Arrête ça", "are you okay": "Ça va", "are you ok": "Ça va", "are you alright": "Ça va", "i'm fine": "Je vais bien", "i'm sorry": "Je suis désolé", "good grief": "Bon sang", "what's up": "Quoi de neuf", "that's it": "C'est ça", "right": "C'est vrai", "well": "Eh bien", "see you": "À plus", "see ya": "À plus", "sorry": "Pardon", "thanks": "Merci", "die": "Meurs" };
+function one(s) { const m = s.match(/^([\s"'.-]*)(.*?)([\s"'.!?~-]*)$/), k = m[2].toLowerCase(), f = Object.hasOwn(FIX, k) && FIX[k]; return f ? post((/^\.\.\./.test(m[1]) ? '...' : '') + f + m[3].trim()) : null; }
+let q = Promise.resolve();
+onmessage = ({ data }) => { q = q.then(async () => {
+  try {
+    if (data.init) { tr = createMT; tr = await createMT(create, await get('lib/bergamot.wasm'), await get('models/model.enfr.bin'), await get('models/lex.enfr.bin'), await get('models/vocab.enfr.spm')); return postMessage({ id: data.id, r: 1 }); }
+    const out = data.texts.map(one), todo = data.texts.map((t, i) => out[i] == null && /[A-Za-z]/.test(t) ? i : -1).filter(i => i >= 0);
+    if (todo.length) tr(todo.map(i => prep(data.texts[i]))).forEach((t, k) => out[todo[k]] = post(t));
+    postMessage({ id: data.id, r: out.map((o, i) => o ?? data.texts[i]) });
+  } catch (e) { postMessage({ id: data.id, err: String(e?.message || e) }); } }); };

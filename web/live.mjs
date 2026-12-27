@@ -1,0 +1,35 @@
+// Onglet Écran : traduit ce qui est affiché dans une fenêtre choisie par l'utilisateur.
+// Rien n'est téléchargé, enregistré ni exporté : tout reste en mémoire jusqu'à la page suivante.
+export function setupLive({ $, el, toast, translateLive, H, site }) {
+  const root = $('#live'), vid = el('video', { muted: true, playsInline: true }), cv = el('canvas'), sel = el('div', { className: 'new', hidden: true }), stage = el('div', { className: 'lstage' }, cv, sel);
+  const ch = { serie: '', chap: '', mode: 'm', notes: '', pages: [] }; let stream = null, crop = null, page = null, fr = true, busy = false, framing = false, W = 0, Hh = 0;
+  const B = (t, f, c = '') => el('button', { textContent: t, onclick: f, className: c }), msg = el('p', { className: 'dim' });
+  const pick = B('Choisir la fenêtre à traduire', start), go = B('Traduire ce qui est affiché', shot, 'main'), frame = B('Cadrer la zone', () => setFraming(!framing)), orig = B('Voir l\'original', () => { fr = !fr; orig.textContent = fr ? 'Voir l\'original' : 'Voir le français'; paint(); }), end = B('Arrêter', stop);
+  const serie = el('input', { placeholder: 'Série (pour le lexique)', oninput: e => { ch.serie = e.target.value; ch.notes = ''; ch.pages = []; } }), mode = el('select', { onchange: e => ch.mode = e.target.value }, ...[['m', 'Manga'], ['c', 'Comics'], ['w', 'Webtoon']].map(([v, t]) => el('option', { value: v, textContent: t })));
+  serie.setAttribute('aria-label', 'Série'); mode.setAttribute('aria-label', 'Type');
+  const intro = el('div', { className: 'lintro' }, site, el('h2', { textContent: 'Ou capturer une autre fenêtre' }), el('ol', {}, el('li', { textContent: 'Ouvre ton chapitre dans ton navigateur ou dans une autre application.' }), el('li', { textContent: 'Choisis cette fenêtre ici. Garde-la ouverte, sans la réduire dans la barre des tâches.' }), el('li', { textContent: 'Clique sur « Traduire ce qui est affiché » (ou touche Espace), puis tourne la page sur le site et recommence.' })), el('p', { className: 'dim', textContent: 'La capture sert seulement à l\'affichage : elle n\'est ni enregistrée ni exportable. Seul le texte part vers le traducteur en ligne, si tu en as choisi un.' }), pick);
+  const bar = el('div', { className: 'bhead', hidden: true }, go, frame, orig, mode, serie, el('span', { className: 'sp' }), end); root.append(intro, bar, msg, stage); stage.hidden = true;
+  const ui = () => { intro.hidden = !!stream; bar.hidden = !stream; stage.hidden = !stream; go.disabled = busy || framing; orig.disabled = !page || busy; frame.disabled = busy; frame.textContent = crop ? 'Recadrer la zone' : 'Cadrer la zone'; };
+  async function start() {
+    try { stream = await navigator.mediaDevices.getDisplayMedia({ video: { displaySurface: 'window', frameRate: 5, width: { ideal: 3840 }, height: { ideal: 2160 } }, audio: false }); } catch (e) { return toast(e.name === 'NotAllowedError' ? 'Aucune fenêtre choisie.' : 'Capture impossible : ' + e.message, 8000); }
+    vid.srcObject = stream; await vid.play(); stream.getVideoTracks()[0].onended = stop; crop = null; page = null; ch.pages = []; ch.notes = ''; ui(); msg.textContent = 'Conseil : cadre la zone de lecture pour ne pas traduire les menus du site.'; await preview(); }
+  function stop() { stream?.getTracks().forEach(t => t.stop()); vid.srcObject = null; stream = null; page = null; ch.pages = []; crop = null; setFraming(false); cv.width = cv.height = 0; msg.textContent = ''; ui(); }
+  async function grab(c) { // laisse arriver une image récente
+    await new Promise(r => { let d = 0; const f = () => { if (!d) { d = 1; r(); } }; vid.requestVideoFrameCallback?.(f); setTimeout(f, 350); });
+    const w = vid.videoWidth, h = vid.videoHeight; if (!w) throw Error('la fenêtre n\'envoie pas d\'image'); if (w !== W || h !== Hh) { if (W && crop) { crop = null; toast('La fenêtre a changé de taille : recadre la zone.'); } W = w; Hh = h; }
+    const k = c || { x: 0, y: 0, w, h }, o = new OffscreenCanvas(Math.round(k.w), Math.round(k.h)); o.getContext('2d').drawImage(vid, k.x, k.y, k.w, k.h, 0, 0, o.width, o.height); return o; }
+  function flat(o) { const s = new OffscreenCanvas(48, 48), g = s.getContext('2d', { willReadFrequently: true }); g.drawImage(o, 0, 0, 48, 48); const d = g.getImageData(0, 0, 48, 48).data; let lo = 255, hi = 0; for (let i = 0; i < d.length; i += 4) { lo = Math.min(lo, d[i + 1]); hi = Math.max(hi, d[i + 1]); } return hi - lo < 6; }
+  const put = o => { cv.width = o.width; cv.height = o.height; cv.getContext('2d').drawImage(o, 0, 0); };
+  async function preview() { try { put(await grab(crop)); } catch (e) { msg.textContent = 'Capture impossible : ' + e.message + '.'; } }
+  async function shot() { if (busy || !stream || framing) return; busy = true; ui(); msg.textContent = 'Lecture et traduction…';
+    try { const o = await grab(crop); if (flat(o)) { msg.textContent = 'L\'image reçue est vide. La fenêtre est peut-être réduite, ou ce site bloque la capture d\'écran : dans ce cas, BulleFR ne peut pas le traduire.'; return; }
+      put(o); const p = { blob: await o.convertToBlob({ type: 'image/png' }), st: '', bubbles: [], ch }; ch.pages.push(p); const r = await translateLive(p); for (const q of ch.pages.slice(0, -1)) q.blob = null; ch.pages = ch.pages.slice(-2); page = p; fr = true; orig.textContent = 'Voir l\'original'; await paint(); msg.textContent = r;
+    } catch (e) { msg.textContent = 'Échec : ' + e.message; } finally { busy = false; ui(); } }
+  async function paint() { if (!page) return; const c = document.createElement('canvas'); await paint.render(page, c, fr); put(c); }
+  function setFraming(v) { framing = v; if (v) { page = null; crop = null; preview(); msg.textContent = 'Trace un rectangle autour de la page, sans les menus.'; } stage.classList.toggle('fr', v); sel.hidden = true; ui(); }
+  stage.onpointerdown = v => { if (!framing) return; const r = cv.getBoundingClientRect(), X = v.clientX - r.left, Y = v.clientY - r.top; let R = null; stage.setPointerCapture(v.pointerId); sel.hidden = false; sel.style.cssText = 'width:0;height:0';
+    stage.onpointermove = m => { const x = Math.max(0, Math.min(r.width, m.clientX - r.left)), y = Math.max(0, Math.min(r.height, m.clientY - r.top)); R = { x: Math.min(x, X), y: Math.min(y, Y), w: Math.abs(x - X), h: Math.abs(y - Y) }; sel.style.cssText = `left:${R.x}px;top:${R.y}px;width:${R.w}px;height:${R.h}px`; };
+    stage.onpointerup = async () => { stage.onpointermove = stage.onpointerup = null; if (!R || R.w < 60 || R.h < 60) { sel.hidden = true; return; } const k = cv.width / r.width; crop = { x: R.x * k, y: R.y * k, w: R.w * k, h: R.h * k }; setFraming(false); await preview(); msg.textContent = 'Zone enregistrée pour cette session.'; }; };
+  addEventListener('keydown', e => { if (e.code !== 'Space' || root.hidden || !stream || /INPUT|SELECT|TEXTAREA|BUTTON/.test(e.target.tagName) || $('#dlg').open) return; e.preventDefault(); shot(); });
+  ui(); return { setRender: f => paint.render = f, busy: () => busy };
+}

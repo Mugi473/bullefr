@@ -1,0 +1,34 @@
+<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="google" content="notranslate"><title>BulleFR</title><link rel="icon" href="icon.png"><link rel="stylesheet" href="style.css"></head>
+<body>
+<header>
+  <strong class="logo">Bulle<b>FR</b></strong>
+  <button id="nav" hidden>Pages</button><div class="seg"><button id="tw" aria-pressed="true">Traduire</button><button id="tb" aria-pressed="false">Parcourir</button><button id="tl" aria-pressed="false">Lire en ligne</button></div>
+  <button id="add" title="Ouvrir des fichiers de mangas ou de comics">Ajouter</button><input id="file" type="file" multiple hidden accept=".cbz,.zip,.cbr,.rar,.epub,.pdf,image/*">
+  <span id="sv" class="dim"></span><span class="sp"></span>
+  <label class="eng">Traducteur <select id="eng"><option value="">Hors ligne, gratuit</option></select></label>
+  <button id="kb">Clés et coûts</button>
+  <button id="go" class="main" disabled>Tout traduire</button>
+  <button id="exp" disabled title="Créer les fichiers pour Tachimanga">Exporter</button>
+  <button id="ph" title="Envoyer les chapitres exportés vers l'iPhone par Wi-Fi">Vers l'iPhone</button>
+</header>
+<div id="shade"></div><div id="prog" hidden><div class="bar"><i></i></div><span id="ptxt"></span><button id="stop" class="lnk">Arrêter</button></div>
+<div id="note" hidden role="alert"><span></span><button class="lnk">Fermer</button></div>
+<div id="browse" hidden></div>
+<div id="live" hidden></div>
+<main id="work">
+  <nav id="list" aria-label="Chapitres et pages"></nav>
+  <section id="view">
+    <div id="empty"><h1>Glisse tes mangas ou comics ici</h1><p>CBZ, ZIP, CBR, RAR, EPUB, PDF ou simples images. Un fichier correspond à un chapitre.</p><button class="main" id="add2">Choisir des fichiers</button><p class="dim">Par défaut, tout se passe sur ce PC, sans Internet.</p><p class="dim" style="font-size:12px">Moteurs libres : comic-text-detector (GPL-3), PP-OCR (Apache-2), Bergamot et modèle Mozilla (MPL-2), polices de BD libres (OFL et Apache-2).</p><div id="resume"></div></div>
+    <div id="tools" hidden>
+      <div class="seg"><button id="vfr" aria-pressed="true">Français</button><button id="ven" aria-pressed="false">Original</button></div>
+      <button id="one">Traduire cette page</button><button id="draw" aria-pressed="false">Ajouter une bulle</button><button id="chk" hidden></button>
+      <span class="sp"></span><button id="prev" aria-label="Page précédente">‹</button><span id="pos"></span><button id="next" aria-label="Page suivante">›</button>
+      <button id="zm" aria-label="Réduire">−</button><button id="zp" aria-label="Agrandir">+</button>
+    </div>
+    <div id="scroll" hidden><div id="stage"><canvas id="cv"></canvas><div id="ov"></div></div></div>
+  </section>
+  <aside id="side" hidden><h2>Dialogues de la page</h2><p id="by" class="dim"></p><div id="cards"></div></aside>
+</main>
+<dialog id="dlg"></dialog>
+<div id="toast" role="status"></div>
+<script src="lib/jszip.min.js"></script><script type="module" src="app.mjs"></script></body></html>

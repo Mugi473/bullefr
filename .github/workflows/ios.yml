@@ -1,0 +1,21 @@
+name: iPhone et iPad
+on: { workflow_dispatch: {}, push: { branches: [main], paths: ['ios/**', '.github/workflows/ios.yml'] } }
+permissions: { contents: read }
+concurrency: { group: ios, cancel-in-progress: true }
+jobs:
+  ipa:
+    runs-on: macos-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with: { go-version: stable, cache: false }
+      - run: bash dist.sh && xcodebuild -version
+      - run: bash ios/build.sh iphoneos && mkdir -p out/Payload && cp -R out/iphoneos/BulleFR.app out/Payload/ && (cd out && zip -qry BulleFR.ipa Payload && ls -la BulleFR.ipa)
+      - uses: actions/upload-artifact@v4
+        with: { name: BulleFR-ipa, path: out/BulleFR.ipa, compression-level: 0 }
+      - run: bash ios/build.sh iphonesimulator && bash ios/test.sh
+        timeout-minutes: 22
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: essais, path: out/essais }
