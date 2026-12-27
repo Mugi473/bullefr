@@ -1,7 +1,7 @@
 export function prep(s) {
   const L = (s.match(/[a-z]/g) || []).length, U = (s.match(/[A-Z]/g) || []).length;
   if (U > L) { s = s.toLowerCase(); }
-  s = s.replace(/\b([A-Za-z])(?:-\1)+(?=[a-z])/gi, '');            // b-b-but -> but
+  s = s.replace(/\b([A-Za-z])(?:-\1)+(?=[a-z])/gi, '$1');          // b-b-but -> but
   s = s.replace(/\bi\b(?!\.)/g, 'I').replace(/(^|[.!?]["']?\s+|^\W+)([a-z])/g, (m, a, b) => a + b.toUpperCase());
   return s.replace(/\bmr\b/g, 'Mr').replace(/\bmrs\b/g, 'Mrs').replace(/\bdr\b/g, 'Dr').replace(/([!?]){3,}/g, '$1$1');
 }
