@@ -135,8 +135,8 @@ final class Main: UIViewController, WKUIDelegate, WKNavigationDelegate, WKScript
         case "state": r.state(m); done(nil, nil)
         #if targetEnvironment(simulator)
         case "zoom":
-            r.web.scrollView.setZoomScale(2, animated: false)
-            r.web.scrollView.setContentOffset(CGPoint(x: 150, y: 60), animated: false)
+            r.web.scrollView.setZoomScale(1.35, animated: false)
+            r.web.scrollView.setContentOffset(CGPoint(x: 130, y: 50), animated: false)
             done(nil, nil)
         #endif
         default: done(nil, "inconnu")

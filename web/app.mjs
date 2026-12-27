@@ -428,7 +428,7 @@ async function translateLive(p, auto) {
   busy = true; lock(); try { await engines(); claudeOff = relay = null; if (liveCap !== conf.cap) { liveCap = conf.cap; live0 = spent; } budget = live0 + conf.cap; strict = !!auto && !!conf.model;
     const b = await createImageBitmap(p.blob), H0 = Math.min(b.height, b.width * 1.45); p.raw = await build(order(await vision.call({ bitmap: b }, [b]), p, H0), []);
     if (p.areas?.length) p.raw = p.raw.filter(b => { const x = b.x + b.w / 2, y = b.oy + (b.pitch || b.lineH) * (b.lines - 1) / 2 + b.lineH / 2, end = b.oy + (b.pitch || b.lineH) * (b.lines - 1) + b.lineH, m = b.lineH * .4; return p.areas.some(a => x > a.x && x < a.x + a.w && y > a.y && y < a.y + a.h && !(a.top && b.oy - a.y < m) && !(a.bot && a.y + a.h - end < m)); });
-    if (!p.raw.length) { delete p.raw; return 'Aucun dialogue trouvé. Agrandis la page sur le site (Ctrl et +) si le texte est petit.'; }
+    if (!p.raw.length) { delete p.raw; return MOBILE ? 'Aucun dialogue trouvé. Essaie en zoomant un peu plus, ou un peu moins.' : 'Aucun dialogue trouvé. Agrandis la page sur le site (Ctrl et +) si le texte est petit.'; }
     const t = await translate(p, p.raw.map(x => x.en)); p.raw.forEach((x, i) => x.fr = t.fr[i]); p.bubbles = p.raw; delete p.raw; dropUnits(p);
     return `${p.bubbles.length} bulle(s), traduit avec ${t.engine ? LABEL[t.engine] : 'le moteur hors ligne'}.` + (conf.model && t.engine !== conf.model ? ' ' + (claudeOff?.msg || relay?.msg || p.warn || '') : '');
   } finally { busy = strict = false; budget = Infinity; lock(); } }
