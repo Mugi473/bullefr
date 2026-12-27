@@ -32,17 +32,19 @@ func startServer() -> URL? {
     return URL(string: String(cString: r))
 }
 
-final class Main: UIViewController, WKUIDelegate, WKNavigationDelegate, WKScriptMessageHandler {
+final class Main: UIViewController, WKUIDelegate, WKNavigationDelegate, WKScriptMessageHandler, WKScriptMessageHandlerWithReply {
     var web: WKWebView!
     var pending: URL?
     var ready = false
     var home: URL?
+    var reader: Reader?
     override var preferredStatusBarStyle: UIStatusBarStyle { .lightContent }
 
     override func loadView() {
         let c = WKWebViewConfiguration()
         c.websiteDataStore = .nonPersistent()
         c.userContentController.add(self, name: "bulle")
+        c.userContentController.addScriptMessageHandler(self, contentWorld: .page, name: "site")
         c.preferences.isElementFullscreenEnabled = false
         web = WKWebView(frame: .zero, configuration: c)
         web.uiDelegate = self
@@ -76,7 +78,7 @@ final class Main: UIViewController, WKUIDelegate, WKNavigationDelegate, WKScript
         if ProcessInfo.processInfo.environment["BULLE_TEST"] != nil { selfTest() }
         #endif
     }
-    func webViewWebContentProcessDidTerminate(_ w: WKWebView) { ready = false; if let home { w.load(URLRequest(url: home)) } }
+    func webViewWebContentProcessDidTerminate(_ w: WKWebView) { ready = false; reader?.removeFromSuperview(); reader = nil; if let home { w.load(URLRequest(url: home)) } }
     func webView(_ w: WKWebView, decidePolicyFor a: WKNavigationAction, decisionHandler: @escaping @MainActor (WKNavigationActionPolicy) -> Void) {
         let u = a.request.url
         decisionHandler(u?.host == home?.host && u?.port == home?.port || u?.scheme == "about" ? .allow : .cancel)
@@ -109,6 +111,32 @@ final class Main: UIViewController, WKUIDelegate, WKNavigationDelegate, WKScript
         }
     }
 
+    // --- Lire en ligne
+    func userContentController(_ c: WKUserContentController, didReceive msg: WKScriptMessage, replyHandler done: @escaping @MainActor (Any?, String?) -> Void) {
+        guard msg.frameInfo.isMainFrame, let m = msg.body as? [String: Any], let op = m["op"] as? String else { return done(nil, "refusé") }
+        if op == "open" {
+            guard let u = URL(string: m["url"] as? String ?? ""), ["http", "https"].contains(u.scheme ?? ""), let src = m["src"] as? String else { return done(nil, "adresse invalide") }
+            reader?.removeFromSuperview()
+            let r = Reader(url: u, src: src, blocked: home, host: self) { [weak self] e in
+                if e["t"] as? String == "closed" { self?.reader = nil }
+                self?.web.callAsyncJavaScript("await window.bulleSite(e)", arguments: ["e": e], in: nil, in: .page)
+            }
+            r.frame = view.bounds
+            r.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+            view.addSubview(r)
+            reader = r
+            return done(nil, nil)
+        }
+        guard let r = reader else { return done(nil, "site fermé") }
+        switch op {
+        case "run": r.run(m["js"] as? String ?? "null", done)
+        case "shot": r.shot(done)
+        case "status": r.status.text = m["t"] as? String; done(nil, nil)
+        case "state": r.state(m); done(nil, nil)
+        default: done(nil, "inconnu")
+        }
+    }
+
     // --- Fichier envoyé par une autre app : copié dans Mangas, puis ouvert
     func open(_ u: URL) {
         guard ready else { pending = u; return }
@@ -136,7 +164,10 @@ final class Main: UIViewController, WKUIDelegate, WKNavigationDelegate, WKScript
         const sec = (performance.now() - t0) / 1000; await W(1500); const dump = () => [...document.querySelectorAll('.card')].map(c => [...c.querySelectorAll('textarea')].map(x => x.value)), a = dump(), fonts = [...document.querySelectorAll('.bx')].map(e => e.b.font); Q('#next').click(); await W(1500); const b = dump(); Q('#prev').click(); await W(800);
         Q('#exp').click(); await W(5000); const dlg = Q('#dlg').innerText; Q('#dlg').close(); await W(500);
         let lien = null; if (code) { const t1 = performance.now(); await window.bulleLink(code); const m = Q('#dlg .msg').innerText; Q('#dlg').close(); await W(500); Q('#one').click(); await W(1000); while (!Q('#prog').hidden && performance.now() - t1 < 120000) await W(300); await W(1500); lien = { msg: m, choisi: Q('#eng').value, par: Q('#by').innerText, fr: dump().map(x => x[1]), note: Q('#note').innerText, sec: (performance.now() - t1) / 1000 }; }
-        return JSON.stringify({ lien, sec, iso: self.crossOriginIsolated, cpu: navigator.hardwareConcurrency, size: [innerWidth, innerHeight], pages: [a, b], fonts, dlg, toast: Q('#toast').innerText, note: Q('#note').innerText, errs, ua: navigator.userAgent });
+        const nat = m => webkit.messageHandlers.site.postMessage(m); let site = {}; try { Q('#eng').value = ''; Q('#eng').onchange({ target: Q('#eng') }); await W(500); Q('#dlg').close(); Q('#tl').click(); await W(300); const u = Q('#live input[type=url]'); u.value = 'http://127.0.0.1:9922/index.html'; u.parentNode.querySelector('button').click(); await W(5000);
+        const T2 = performance.now(); await window.bulleSite({ t: 'go' }); site.msg = window.bulleLast(); site.sec = (performance.now() - T2) / 1000; site.n = await nat({ op: 'run', js: '__b.count()' }); site.vue = await nat({ op: 'run', js: 'JSON.stringify([innerWidth, visualViewport.width, visualViewport.scale, document.documentElement.clientWidth])' });
+        await window.bulleSite({ t: 'auto' }); await W(1500); await nat({ op: 'run', js: "document.querySelector('#s').scrollTop = 1500" }); for (let i = 0; i < 60 && site.n2 !== site.n; i++) { await W(500); site.n2 = await nat({ op: 'run', js: '__b.count()' }); if (site.n2 > site.n) break; } await W(1500); site.auto = window.bulleLast(); await window.bulleSite({ t: 'auto' }); await nat({ op: 'run', js: "document.querySelector('#s').scrollTop = 0" }); } catch (e) { site.err = String(e?.message || e); }
+        return JSON.stringify({ site, lien, sec, iso: self.crossOriginIsolated, cpu: navigator.hardwareConcurrency, size: [innerWidth, innerHeight], pages: [a, b], fonts, dlg, toast: Q('#toast').innerText, note: Q('#note').innerText, errs, ua: navigator.userAgent });
         """
         web.callAsyncJavaScript(js, arguments: ["code": ProcessInfo.processInfo.environment["BULLE_LINK"] ?? ""], in: nil, in: .page) { r in
             var s = ""

@@ -171,7 +171,29 @@ func handler(token, host string) http.Handler {
 		mux.ServeHTTP(w, r)
 	})
 }
-func profile() string { return filepath.Join(confDir(), "fenetre") }
+
+// browser : Chrome d'abord, Edge si Chrome n'est pas installé
+func browser() (exe string, chrome bool) {
+	for _, x := range []string{`Google\Chrome\Application\chrome.exe`, `Microsoft\Edge\Application\msedge.exe`} {
+		for _, e := range []string{"ProgramFiles", "ProgramW6432", "ProgramFiles(x86)", "LOCALAPPDATA"} {
+			if d := os.Getenv(e); d != "" {
+				p := filepath.Join(d, x)
+				if _, err := os.Stat(p); err == nil {
+					return p, strings.HasSuffix(p, "chrome.exe")
+				}
+			}
+		}
+	}
+	return "", false
+}
+
+// chaque navigateur a son propre profil : ils ne peuvent pas partager le même
+func profile() string {
+	if _, c := browser(); c {
+		return filepath.Join(confDir(), "chrome")
+	}
+	return filepath.Join(confDir(), "fenetre")
+}
 func open(url string) {
 	o := url[:strings.Index(url[8:], "/")+8]
 	os.Remove(filepath.Join(profile(), "DevToolsActivePort"))
@@ -186,15 +208,8 @@ func open(url string) {
 		}
 		return
 	}
-	for _, e := range []string{"ProgramFiles(x86)", "ProgramFiles", "LOCALAPPDATA"} {
-		for _, x := range []string{`Microsoft\Edge\Application\msedge.exe`, `Google\Chrome\Application\chrome.exe`} {
-			exe := filepath.Join(os.Getenv(e), x)
-			if _, err := os.Stat(exe); err == nil && os.Getenv(e) != "" {
-				if exec.Command(exe, args...).Start() == nil {
-					return
-				}
-			}
-		}
+	if exe, _ := browser(); exe != "" && exec.Command(exe, args...).Start() == nil {
+		return
 	}
 	exec.Command("rundll32", "url.dll,FileProtocolHandler", url).Start()
 }

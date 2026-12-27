@@ -3,7 +3,7 @@
 set -uo pipefail; cd "$(dirname "$0")/.."; mkdir -p out/essais
 RT=$(xcrun simctl list runtimes -j | python3 -c "import json,sys;r=[x for x in json.load(sys.stdin)['runtimes'] if x['isAvailable'] and x['platform']=='iOS'];print(sorted(r,key=lambda x:[int(v) for v in x['version'].split('.')])[-1]['identifier'])")
 # un « PC » sur ce Mac, avec un faux Ollama, pour essayer la liaison
-python3 ios/test/faux_ollama.py & mkdir -p /tmp/pc/Documents; CGO_ENABLED=0 go build -o out/pc . && HOME=/tmp/pc BULLEFR_TEST_API=http://127.0.0.1:9913 out/pc > out/pc.url & sleep 25
+python3 ios/test/faux_ollama.py & python3 ios/test/faux_site.py & mkdir -p /tmp/pc/Documents; CGO_ENABLED=0 go build -o out/pc . && HOME=/tmp/pc BULLEFR_TEST_API=http://127.0.0.1:9913 out/pc > out/pc.url & sleep 25
 U=$(head -1 out/pc.url); curl -sN "${U%%/\?*}/api/alive?t=${U##*=}" >/dev/null &
 code() { curl -s -X POST -H "X-Token: ${U##*=}" "${U%%/\?*}/api/link" | python3 -c "import json,sys;print(json.load(sys.stdin).get('code',''))"; }
 one() { local nom=$1 motif=$2 D T C
@@ -18,4 +18,4 @@ one() { local nom=$1 motif=$2 D T C
   xcrun simctl launch "$D" com.apple.mobilesafari >/dev/null 2>&1; sleep 6; xcrun simctl launch "$D" fr.bullefr.app >/dev/null; sleep 4; xcrun simctl io "$D" screenshot "out/essais/$nom-retour.png" >/dev/null 2>&1; xcrun simctl shutdown "$D"; }
 one iphone '^iPhone 14 Pro$'
 one ipad '^iPad Pro .12.9-inch. .5th'
-curl -s -H "X-Token: ${U##*=}" "${U%%/\?*}/api/link"; echo; pkill -f api/alive; pkill -f out/pc; pkill -f faux_ollama; true
+curl -s -H "X-Token: ${U##*=}" "${U%%/\?*}/api/link"; echo; pkill -f api/alive; pkill -f out/pc; pkill -f faux_ollama; pkill -f faux_site; true
