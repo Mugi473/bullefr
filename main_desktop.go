@@ -25,6 +25,7 @@ func main() {
 	host := l.Addr().String()
 	lastSeen.Store(time.Now().Add(60 * time.Second).Unix())
 	srv := &http.Server{Handler: handler(token, host)}
+	linkStart()
 	go srv.Serve(l)
 	open("http://" + host + "/?t=" + token)
 	for { // s'arrête quelques secondes après la fermeture de la fenêtre

@@ -8,8 +8,9 @@
 <key>CFBundleName</key><string>BulleFR</string>
 <key>CFBundleDisplayName</key><string>BulleFR</string>
 <key>CFBundlePackageType</key><string>APPL</string>
-<key>CFBundleShortVersionString</key><string>1.0</string>
-<key>CFBundleVersion</key><string>1</string>
+<key>CFBundleShortVersionString</key><string>1.1</string>
+<key>CFBundleVersion</key><string>2</string>
+<key>CFBundleURLTypes</key><array><dict><key>CFBundleURLName</key><string>fr.bullefr.lier</string><key>CFBundleURLSchemes</key><array><string>bullefr</string></array></dict></array>
 <key>LSRequiresIPhoneOS</key><true/>
 <key>MinimumOSVersion</key><string>17.0</string>
 <key>UIDeviceFamily</key><array><integer>1</integer><integer>2</integer></array>
@@ -22,7 +23,7 @@
 <key>LSSupportsOpeningDocumentsInPlace</key><true/>
 <key>ITSAppUsesNonExemptEncryption</key><false/>
 <key>NSAppTransportSecurity</key><dict><key>NSAllowsLocalNetworking</key><true/><key>NSAllowsArbitraryLoadsInWebContent</key><true/></dict>
-<key>NSLocalNetworkUsageDescription</key><string>Pour lire tes mangas depuis ton serveur (Komga, Kavita) et, plus tard, traduire avec ton PC.</string>
+<key>NSLocalNetworkUsageDescription</key><string>Pour traduire avec Gemma sur ton PC, et lire tes mangas depuis ton serveur (Komga, Kavita).</string>
 <key>CFBundleDocumentTypes</key><array><dict>
 <key>CFBundleTypeName</key><string>Manga ou comics</string><key>LSHandlerRank</key><string>Alternate</string><key>CFBundleTypeRole</key><string>Viewer</string>
 <key>LSItemContentTypes</key><array><string>fr.bullefr.cbz</string><string>fr.bullefr.cbr</string><string>public.zip-archive</string><string>org.idpf.epub-container</string><string>com.adobe.pdf</string></array></dict></array>

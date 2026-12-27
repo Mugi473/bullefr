@@ -112,6 +112,7 @@ final class Main: UIViewController, WKUIDelegate, WKNavigationDelegate, WKScript
     // --- Fichier envoyé par une autre app : copié dans Mangas, puis ouvert
     func open(_ u: URL) {
         guard ready else { pending = u; return }
+        if u.scheme == "bullefr" { web.callAsyncJavaScript("await window.bulleLink(c)", arguments: ["c": u.absoluteString], in: nil, in: .page); return }
         let ok = u.startAccessingSecurityScopedResource()
         defer { if ok { u.stopAccessingSecurityScopedResource() } }
         let root = docs.appendingPathComponent("Mangas").standardizedFileURL.resolvingSymlinksInPath(), src = u.standardizedFileURL.resolvingSymlinksInPath()
@@ -134,9 +135,10 @@ final class Main: UIViewController, WKUIDelegate, WKNavigationDelegate, WKScript
         while (!Q('#prog').hidden && performance.now() - t0 < 420000) await W(300);
         const sec = (performance.now() - t0) / 1000; await W(1500); const dump = () => [...document.querySelectorAll('.card')].map(c => [...c.querySelectorAll('textarea')].map(x => x.value)), a = dump(), fonts = [...document.querySelectorAll('.bx')].map(e => e.b.font); Q('#next').click(); await W(1500); const b = dump(); Q('#prev').click(); await W(800);
         Q('#exp').click(); await W(5000); const dlg = Q('#dlg').innerText; Q('#dlg').close(); await W(500);
-        return JSON.stringify({ sec, iso: self.crossOriginIsolated, cpu: navigator.hardwareConcurrency, size: [innerWidth, innerHeight], pages: [a, b], fonts, dlg, toast: Q('#toast').innerText, note: Q('#note').innerText, errs, ua: navigator.userAgent });
+        let lien = null; if (code) { const t1 = performance.now(); await window.bulleLink(code); const m = Q('#dlg .msg').innerText; Q('#dlg').close(); await W(500); Q('#one').click(); await W(1000); while (!Q('#prog').hidden && performance.now() - t1 < 120000) await W(300); await W(1500); lien = { msg: m, choisi: Q('#eng').value, par: Q('#by').innerText, fr: dump().map(x => x[1]), note: Q('#note').innerText, sec: (performance.now() - t1) / 1000 }; }
+        return JSON.stringify({ lien, sec, iso: self.crossOriginIsolated, cpu: navigator.hardwareConcurrency, size: [innerWidth, innerHeight], pages: [a, b], fonts, dlg, toast: Q('#toast').innerText, note: Q('#note').innerText, errs, ua: navigator.userAgent });
         """
-        web.callAsyncJavaScript(js, arguments: [:], in: nil, in: .page) { r in
+        web.callAsyncJavaScript(js, arguments: ["code": ProcessInfo.processInfo.environment["BULLE_LINK"] ?? ""], in: nil, in: .page) { r in
             var s = ""
             switch r { case .success(let v): s = v as? String ?? "?"; case .failure(let e): s = "ECHEC \(e)" }
             // le port est fermé puis rouvert, comme au retour d'arrière-plan

@@ -171,6 +171,25 @@ func localFree() {
 		localUsed.Store("")
 	}
 }
+
+// Modèles Gemma installés dans Ollama
+func localModels(ctx context.Context, up bool) []string {
+	l := []string{}
+	if !up {
+		return l
+	}
+	var t struct{ Models []struct{ Name string } }
+	if res, e := localDo(ctx, "GET", "/api/tags", nil); e == nil {
+		json.NewDecoder(res.Body).Decode(&t)
+		res.Body.Close()
+	}
+	for _, m := range t.Models {
+		if models()[m.Name].Provider == "local" {
+			l = append(l, m.Name)
+		}
+	}
+	return l
+}
 func localRoutes(mux *http.ServeMux, auth func(http.HandlerFunc) http.HandlerFunc) {
 	bad := func(w http.ResponseWriter, e *apiErr) {
 		w.Header().Set("Content-Type", "application/json")
@@ -184,18 +203,7 @@ func localRoutes(mux *http.ServeMux, auth func(http.HandlerFunc) http.HandlerFun
 		}
 		out := map[string]any{"up": up, "installed": up || hasOllama(), "models": []string{}, "gpu": -1}
 		if up {
-			var t struct{ Models []struct{ Name string } }
-			if res, e := localDo(r.Context(), "GET", "/api/tags", nil); e == nil {
-				json.NewDecoder(res.Body).Decode(&t)
-				res.Body.Close()
-			}
-			l := []string{}
-			for _, m := range t.Models {
-				if models()[m.Name].Provider == "local" {
-					l = append(l, m.Name)
-				}
-			}
-			out["models"] = l
+			out["models"] = localModels(r.Context(), true)
 			var p struct {
 				Models []struct {
 					Size int64

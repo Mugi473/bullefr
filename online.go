@@ -56,6 +56,11 @@ func models() map[string]model {
 				delete(l, k)
 			}
 		}
+		if p := loadPC(); p != nil { // Gemma, sur le PC relié
+			for _, m := range p.Models {
+				l["pc:"+m] = model{"pc", 0, 0}
+			}
+		}
 	}
 	return l
 }
@@ -453,6 +458,9 @@ func translate(ctx context.Context, key string, q trReq) (*trRes, *apiErr) {
 	if !ok {
 		return nil, &apiErr{Kind: "autre", Msg: "Modèle inconnu."}
 	}
+	if m.Provider == "pc" {
+		return pcTranslate(ctx, q)
+	}
 	if m.Provider == "deepl" {
 		return deepl(ctx, key, q)
 	}
@@ -521,7 +529,7 @@ func onlineRoutes(mux *http.ServeMux, auth func(http.HandlerFunc) http.HandlerFu
 		for p := range names {
 			k[p] = loadKey(p) != ""
 		}
-		k["local"] = true // pas de clé
+		k["local"], k["pc"] = true, true // pas de clé
 		js(w, map[string]any{"conf": loadConf(), "keys": k, "models": models(), "mobile": mobile})
 	}))
 	mux.HandleFunc("PUT /api/conf", auth(func(w http.ResponseWriter, r *http.Request) {
@@ -589,7 +597,7 @@ func onlineRoutes(mux *http.ServeMux, auth func(http.HandlerFunc) http.HandlerFu
 		}
 		p := models()[q.Model].Provider
 		k := loadKey(p)
-		if k == "" && p != "local" {
+		if k == "" && p != "local" && p != "pc" {
 			fail(w, &apiErr{Kind: "cle", Msg: "Aucune clé enregistrée pour ce service."})
 			return
 		}
