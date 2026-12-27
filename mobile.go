@@ -1,8 +1,8 @@
 //go:build ios || android
 
+// iPhone, iPad et Android : le même serveur, démarré par l'app native, sur l'appareil seulement
 package main
 
-// iPhone, iPad et Android : le même serveur, démarré par l'app native, sur l'appareil seulement
 import "C"
 
 import (
