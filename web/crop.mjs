@@ -23,6 +23,20 @@ export function analyse(bm) {
   // une vraie image remplit son cadre ; un titre seul au milieu d'une page, non
   const kw = R - L, kh = B - T, N = 24; let full = 0; for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { let hit = 0; for (let j = 0; j < 5 && !hit; j++) for (let i = 0; i < 5; i++) { const p = (Math.min(h - 1, T + ((y + (j + .5) / 5) * kh / N | 0)) * w + Math.min(w - 1, L + ((x + (i + .5) / 5) * kw / N | 0))) * 4; if (dev(d, p, G.t || G.l || G.b || G.r || [255, 255, 255]) > TOL) { hit = 1; break; } } full += hit; }
   o.dense = full / (N * N) > .82 && kw * kh > w * h * .3; return o; }
+// --- Webtoon : une longue bande découpée en images. On ne touche jamais au haut ni au bas.
+// bandes unies à gauche et à droite, à la largeur réelle ; null si l'image est unie (elle ne dit rien)
+export function sides(bm) { const w0 = bm.width, h0 = bm.height, w = Math.min(w0, 1200), h = Math.max(8, Math.min(Math.round(h0 * w / w0), 6000)), d = px(bm, 0, 0, w0, h0, w, h);
+  const run = f => { let g = null, i = 0; for (; i < w; i++) { const idx = y => (y * w + f(i)) * 4; g ??= ground(d, idx, h); if (!g || odd(d, idx, h, g) > 1) break; } return i; }; const l = run(i => i); if (l >= w) return null; return { l: l / w, r: run(i => w - 1 - i) / w }; }
+// une seule largeur pour tout le chapitre : la plus petite bande trouvée
+export function band(list) { const l = list.filter(Boolean), m = k => { const v = l.length ? Math.min(...l.map(a => a[k])) : 0; return v < .01 ? 0 : v; }; return { l: m('l'), r: m('r'), t: 0, b: 0 }; }
+// bande très haute, ou images qui se continuent l'une dans l'autre
+export async function isWebtoon(s) { const n = Math.min(s.n, 9), a = s.n > n + 2 ? 2 : 0, R = [], edge = (bm, y) => px(bm, 0, y, bm.width, 1, 200, 1); let prev = null, w = 0, sameW = true, join = 0, cutoff = 0;
+  for (let i = a; i < a + n; i++) { const bm = await decode((await s.page(i)).blob); if (!bm) { prev = null; continue; } R.push(bm.height / bm.width); if (w && w !== bm.width) sameW = false; w = bm.width; const top = edge(bm, 0);
+    if (prev) { let mean = 0, sd = 0, df = 0; for (let x = 0; x < 200; x++) mean += prev[x * 4 + 1] / 200; for (let x = 0; x < 200; x++) { sd += Math.abs(prev[x * 4 + 1] - mean) / 200; df += (Math.abs(prev[x * 4] - top[x * 4]) + Math.abs(prev[x * 4 + 1] - top[x * 4 + 1]) + Math.abs(prev[x * 4 + 2] - top[x * 4 + 2])) / 600; } if (sd > 12) df < sd * .4 ? join++ : cutoff++; } prev = edge(bm, bm.height - 1); bm.close(); }
+  if (!R.length) return false; R.sort((x, y) => x - y); return R[R.length >> 1] > 2.3 || (sameW && join > 1 && join > cutoff); }
+// une bande trop haute pour un seul canevas ressort en plusieurs images qui se suivent
+export async function finishStrip(blob, bm, c, name) { if (!bm || !cuts(c)) return [await finish(blob, bm, { l: 0, t: 0, r: 0, b: 0 }, name)]; const x = Math.round(c.l * bm.width), w = bm.width - x - Math.round(c.r * bm.width), out = [], H = Math.min(12000, Math.floor(15e6 / w));
+  for (let y = 0; y < bm.height; y += H) { const h = Math.min(H, bm.height - y), k = cv(w, h), g = k.getContext('2d', { alpha: false }); g.drawImage(bm, x, y, w, h, 0, 0, w, h); out.push([await k.convertToBlob({ type: 'image/jpeg', quality: .95 }), '.jpg']); k.width = k.height = 0; } return out; }
 export const cuts = a => a.l + a.t + a.r + a.b > 0;
 export const small = a => !a.dense && (1 - a.l - a.r < .72 || 1 - a.t - a.b < .72);
 // marges habituelles du fichier, pour ne pas zoomer à l'extrême sur une page presque vide

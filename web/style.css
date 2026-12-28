@@ -74,3 +74,5 @@ dialog.wide{max-width:min(900px,94vw);width:900px}.crops{display:grid;grid-templ
 .vc .eng,.vc #kb,.vc #nav{display:none}.drop #conv{box-shadow:inset 0 0 0 4px var(--ac)}
 .mobile #conv{background:var(--bg)}@media(max-width:600px){.mobile #conv{padding:12px}.mobile .crops{grid-template-columns:repeat(3,1fr);gap:8px}.mobile dialog.wide{width:94vw}.mobile .seg button{padding:6px 8px;font-size:13px}}
 @media(max-width:600px){.mobile header .seg{order:-3;flex:1 1 100%}.mobile header .seg button{flex:1;padding:6px 4px}.mobile #nav,.mobile #add,.mobile #go,.mobile #exp{order:-2;flex:1 0 auto}.mobile header .sp{display:none}.mobile #tools .seg button{padding:6px 10px;font-size:14px}}
+.crop.strip:disabled i{box-shadow:0 0 0 999px #202124c7,0 0 0 2px var(--ac)}.cb{flex-wrap:wrap}.cb .cst{flex:1 1 150px}.cb .chk{font-size:13px;margin:0}
+@media(max-width:600px){.mobile .cb .cst{flex:1 1 100%}.mobile .cb .chk{flex:1}}
