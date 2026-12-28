@@ -11,3 +11,4 @@ xcrun actool ios/Assets.xcassets --compile "$A" --platform "$S" --minimum-deploy
 /usr/libexec/PlistBuddy -c "Merge $O/icone.plist" "$A/Info.plist"; plutil -convert binary1 "$A/Info.plist"; printf 'APPL????' > "$A/PkgInfo"
 [ "$S" = iphoneos ] && xcrun strip -x "$A/BulleFR" || true
 file "$A/BulleFR"; du -sh "$A"
+# en-tête iPhone sur trois lignes
