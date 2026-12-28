@@ -1,0 +1,13 @@
+// RAR et 7Z : décompressés à part pour ne pas figer l'écran
+const IMG = /\.(jpe?g|png|webp|gif|bmp|avif)$/i, bad = n => /__MACOSX|(^|\/)\._/.test(n);
+onmessage = async ({ data: { file, kind, list } }) => { try {
+  let n = 0; const send = (name, u8) => { n++; const b = u8.slice().buffer; postMessage({ name: name.replace(/\\/g, '/'), buf: b }, [b]); };
+  if (kind === 'rar') { const { createExtractorFromData } = await import('./lib/unrar.mjs'), x = await createExtractorFromData({ data: await file.arrayBuffer(), wasmBinary: await (await fetch('lib/unrar.wasm')).arrayBuffer() });
+    const l = [...x.getFileList().fileHeaders]; if (l.some(h => h.flags.encrypted)) throw Error('fichier protégé par un mot de passe'); if (!l.some(h => IMG.test(h.name))) throw Error('aucune image dedans');
+    if (list) { const names = l.filter(h => !h.flags.directory && IMG.test(h.name) && !bad(h.name)).map(h => h.name.replace(/\\/g, '/')); postMessage({ names }); return; }
+    for (const f of x.extract({ files: h => !h.flags.directory && IMG.test(h.name) && !bad(h.name) }).files) if (f.extraction) send(f.fileHeader.name, f.extraction); }
+  else { const out = [], Z = (await import('./lib/7zz.mjs')).default, z = await Z({ locateFile: () => 'lib/7zz.wasm', print: t => out.push(t), printErr: t => out.push(t) }); z.FS.mkdir('/in'); z.FS.mkdir('/out'); z.FS.mount(z.WORKERFS, { blobs: [{ name: 'a.7z', data: file }] }, '/in');
+    if (list) { try { z.callMain(['l', '-slt', '-ba', '/in/a.7z', '-p-']); } catch {} const t = out.join('\n'); if (/Encrypted = \+|password/i.test(t)) throw Error('fichier protégé par un mot de passe'); const names = [...t.matchAll(/Path = (.+)$/gm)].map(m => m[1].trim().replace(/\\/g, '/')).filter(n => IMG.test(n) && !bad(n)); if (!names.length) throw Error(/^Path = .+\.(cb[zr7t]|zip|rar|7z|tar|pdf)\s*$/im.test(t) ? 'contient d\'autres archives : décompresse-la d\'abord' : 'aucune image dedans'); postMessage({ names }); return; }
+    let rc; try { rc = z.callMain(['x', '/in/a.7z', '-o/out', '-y', '-p-']); } catch (e) { rc = e?.status ?? 9; } const t = out.join('\n'); if (/password|encrypted/i.test(t) && rc) throw Error('fichier protégé par un mot de passe');
+    const walk = d => { for (const f of z.FS.readdir(d)) { if (f === '.' || f === '..') continue; const p = d + '/' + f, s = z.FS.stat(p); if (z.FS.isDir(s.mode)) walk(p); else { if (IMG.test(f) && !bad(p)) send(p.slice(5), z.FS.readFile(p)); z.FS.unlink(p); } } }; walk('/out'); if (rc && !n) throw Error('archive illisible'); }
+  if (!n) throw Error('aucune image dedans'); postMessage({ end: true }); } catch (e) { postMessage({ err: String(e?.message || e) }); } };

@@ -127,6 +127,9 @@ final class Main: UIViewController, WKUIDelegate, WKNavigationDelegate, WKScript
             reader = r
             return done(nil, nil)
         }
+        #if targetEnvironment(simulator)
+        if op == "essai" { return done((try? Data(contentsOf: docs.appendingPathComponent("essai/" + (m["name"] as? String ?? ""))))?.base64EncodedString(), nil) }
+        #endif
         guard let r = reader else { return done(nil, "site fermé") }
         switch op {
         case "run": r.run(m["js"] as? String ?? "null", done)
@@ -173,7 +176,8 @@ final class Main: UIViewController, WKUIDelegate, WKNavigationDelegate, WKScript
         const nat = m => webkit.messageHandlers.site.postMessage(m); let site = {}; try { Q('#eng').value = ''; Q('#eng').onchange({ target: Q('#eng') }); await W(500); Q('#dlg').close(); Q('#tl').click(); await W(300); const u = Q('#live input[type=url]'); u.value = 'http://127.0.0.1:9922/index.html'; u.parentNode.querySelector('button').click(); await W(5000);
         const T2 = performance.now(); await window.bulleSite({ t: 'go' }); site.msg = window.bulleLast(); site.sec = (performance.now() - T2) / 1000; site.n = await nat({ op: 'run', js: '__b.count()' }); site.vue = await nat({ op: 'run', js: 'JSON.stringify([innerWidth, visualViewport.width, visualViewport.scale, document.documentElement.clientWidth])' });
         await window.bulleSite({ t: 'auto' }); await W(1500); await nat({ op: 'run', js: "document.querySelector('#s').scrollTop = 1500" }); for (let i = 0; i < 60; i++) { await W(500); site.n2 = await nat({ op: 'run', js: '__b.count()' }); if (site.n2 > site.n) break; } await W(1500); site.auto = window.bulleLast(); await window.bulleSite({ t: 'auto' }); await nat({ op: 'run', js: "document.querySelector('#s').scrollTop = 0" }); await W(800); await nat({ op: 'zoom' }); await W(1500); await window.bulleSite({ t: 'go' }); await W(500); site.zoom = [window.bulleLast(), await nat({ op: 'run', js: 'JSON.stringify([visualViewport.scale, visualViewport.offsetLeft, visualViewport.offsetTop, visualViewport.width])' })]; } catch (e) { site.err = String(e?.message || e); }
-        return JSON.stringify({ site, lien, sec, iso: self.crossOriginIsolated, cpu: navigator.hardwareConcurrency, size: [innerWidth, innerHeight], pages: [a, b], fonts, dlg, toast: Q('#toast').innerText, note: Q('#note').innerText, errs, ua: navigator.userAgent });
+        const conv = {}; try { Q('#tl').click(); await W(300); Q('#tc').click(); await W(300); const F = []; for (const n of ['Essai T02.pdf', 'Essai T03.cb7', 'Essai T04.cbt']) F.push(new File([Uint8Array.from(atob(await nat({ op: 'essai', name: n })), c => c.charCodeAt(0))], n)); await window.bulleConv(F); conv.lu = [...document.querySelectorAll('.conv li')].map(l => [...l.querySelectorAll('input')].map(i => i.value).join(' / ') + ' ' + l.querySelector('.cst').textContent); Q('.conv li .cb button').click(); await W(4000); conv.vu = [...document.querySelectorAll('.crop>span:last-child')].map(x => x.textContent); Q('#dlg').close(); await W(300); const t3 = performance.now(); Q('#conv .go').click(); while (!Q('#dlg').open && performance.now() - t3 < 90000) await W(200); conv.sec = (performance.now() - t3) / 1000; Q('#dlg').close(); conv.fin = [...document.querySelectorAll('.cst')].map(x => x.textContent); } catch (e) { conv.err = String(e?.message || e); }
+        return JSON.stringify({ conv, site, lien, sec, iso: self.crossOriginIsolated, cpu: navigator.hardwareConcurrency, size: [innerWidth, innerHeight], pages: [a, b], fonts, dlg, toast: Q('#toast').innerText, note: Q('#note').innerText, errs, ua: navigator.userAgent });
         """
         web.callAsyncJavaScript(js, arguments: ["code": ProcessInfo.processInfo.environment["BULLE_LINK"] ?? ""], in: nil, in: .page) { r in
             var s = ""

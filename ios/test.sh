@@ -9,7 +9,7 @@ code() { curl -s -X POST -H "X-Token: ${U##*=}" "${U%%/\?*}/api/link" | python3 
 one() { local nom=$1 motif=$2 D T C
   T=$(xcrun simctl list devicetypes -j | python3 -c "import json,sys,re;l=[x['identifier'] for x in json.load(sys.stdin)['devicetypes'] if re.search(sys.argv[1],x['name'])];print(l[-1] if l else '')" "$motif"); echo "$nom : $T sur $RT"
   D=$(xcrun simctl create "essai-$nom" "$T" "$RT") || return; xcrun simctl boot "$D"; xcrun simctl bootstatus "$D" >/dev/null
-  xcrun simctl install "$D" out/iphonesimulator/BulleFR.app; C=$(xcrun simctl get_app_container "$D" fr.bullefr.app data); mkdir -p "$C/Documents/Mangas/Test"; cp "ios/test/Chapter 1.cbz" "$C/Documents/Mangas/Test/"
+  xcrun simctl install "$D" out/iphonesimulator/BulleFR.app; C=$(xcrun simctl get_app_container "$D" fr.bullefr.app data); mkdir -p "$C/Documents/Mangas/Test"; cp "ios/test/Chapter 1.cbz" "$C/Documents/Mangas/Test/"; mkdir -p "$C/Documents/essai"; cp ios/test/Essai* "$C/Documents/essai/"
   SIMCTL_CHILD_BULLE_LINK="$(code)" SIMCTL_CHILD_BULLE_TEST=1 xcrun simctl launch "$D" fr.bullefr.app
   for i in $(seq 1 100); do sleep 4; [ -f "$C/Documents/test.json" ] && break; [ "$i" = 5 ] && xcrun simctl io "$D" screenshot "out/essais/$nom-encours.png" >/dev/null 2>&1; done
   sleep 2; xcrun simctl io "$D" screenshot "out/essais/$nom.png" >/dev/null 2>&1; cat "$C/Documents/test.json" 2>/dev/null | tee "out/essais/$nom.json"; echo; find "$C/Documents" -type f | sed "s#$C/##"

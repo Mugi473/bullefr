@@ -2,6 +2,8 @@ import { prep, post } from './text.mjs';
 import { setupBrowse } from './browse.mjs';
 import { setupLive } from './live.mjs';
 import { setupSite } from './site.mjs';
+import { setupConvert } from './convert.mjs';
+import { openSource } from './sources.mjs';
 import { FONTS, loadFonts, spec, addUserFont } from './fonts.mjs';
 const $ = s => document.querySelector(s), el = (t, p = {}, ...k) => { const e = Object.assign(document.createElement(t), p); e.append(...k); return e; };
 const TOKEN = new URLSearchParams(location.search).get('t') || '';
@@ -92,7 +94,7 @@ async function readFile(f) {
     return [...x.extract({ files: i => !i.flags.directory && IMG.test(i.name) }).files].filter(i => i.extraction).sort((a, b) => coll.compare(a.fileHeader.name, b.fileHeader.name)).map(i => new Blob([i.extraction], { type: mime(i.fileHeader.name) })); }
   if (sig.startsWith('%PDF')) { const pdf = await import('./lib/pdf.min.mjs'); pdf.GlobalWorkerOptions.workerSrc = 'lib/pdf.worker.min.mjs'; const d = await pdf.getDocument({ data: buf }).promise, out = [];
     for (let i = 1; i <= d.numPages; i++) { const p = await d.getPage(i), v0 = p.getViewport({ scale: 1 }), v = p.getViewport({ scale: 1500 / Math.min(v0.width, v0.height) }), c = new OffscreenCanvas(v.width | 0, v.height | 0); await p.render({ canvasContext: c.getContext('2d'), canvas: null, viewport: v }).promise; out.push(await c.convertToBlob({ type: 'image/jpeg', quality: .93 })); toast(`Lecture du PDF : page ${i} sur ${d.numPages}`); } return out; }
-  throw Error('format non reconnu');
+  const s = await openSource(f), out = []; try { for (let i = 0; i < s.n; i++) out.push((await s.page(i)).blob); } finally { s.close(); } return out;
 }
 // --- Webtoon : recolle les tranches puis recoupe dans les zones vides, jamais au milieu d'une bulle
 async function setMode(c, mode, sel) {
@@ -291,7 +293,7 @@ async function exportAll() {
 // --- iPhone, iPad, Android : l'app native fournit le partage de fichiers et garde l'écran allumé
 let MOBILE = false; const native = m => { try { (window.webkit?.messageHandlers?.bulle ?? window.bulleNative)?.postMessage(window.webkit ? m : JSON.stringify(m)); } catch {} };
 const DEVICE = /iPhone/.test(navigator.userAgent) ? 'iPhone' : /iPad|Macintosh/.test(navigator.userAgent) ? 'iPad' : 'appareil';
-function goMobile() { MOBILE = true; document.body.classList.add('mobile'); $('#ph').hidden = true; if (!window.webkit?.messageHandlers?.site) $('#tl').hidden = true; $('#file').removeAttribute('accept'); $('#nav').hidden = false; $('#empty h1').textContent = 'Ouvre un manga ou un comics'; $('#empty p').textContent = 'CBZ, ZIP, CBR, RAR, EPUB, PDF ou images. Un fichier correspond à un chapitre.'; $('#empty .dim').textContent = 'Par défaut, tout se passe sur cet appareil, sans Internet.';
+function goMobile() { MOBILE = true; document.body.classList.add('mobile'); $('#ph').hidden = true; if (!window.webkit?.messageHandlers?.site) $('#tl').hidden = true; $('#file').removeAttribute('accept'); $('#nav').hidden = false; $('#empty h1').textContent = 'Ouvre un manga ou un comics'; $('#empty p').textContent = 'CBZ, ZIP, CBR, RAR, CB7, CBT, EPUB, PDF ou images. Un fichier correspond à un chapitre.'; $('#empty .dim').textContent = 'Par défaut, tout se passe sur cet appareil, sans Internet.';
   const nav = v => document.body.classList.toggle('pages', v); $('#nav').onclick = () => { if ($('#work').hidden) view('work'); nav(!document.body.classList.contains('pages')); }; $('#shade').onclick = () => nav(false); $('#list').addEventListener('click', e => { if (e.target.closest('.pg')) nav(false); });
   const h = $('#side h2'); h.setAttribute('role', 'button'); h.tabIndex = 0; h.onclick = () => { document.body.classList.toggle('fold'); if (cur?.w) { size(); boxes(); } };
   // pincer pour agrandir, glisser pour tourner la page
@@ -437,8 +439,9 @@ const ENGINE = new URLSearchParams(location.search).get('engine'), HOME = `${loc
 async function leave() { if (busy) { toast('Attends la fin du travail en cours.'); return false; } flushSaves(); for (let i = 0; i < 100 && pend; i++) await new Promise(r => setTimeout(r, 100)); if (pend || saveBad) { toast('La sauvegarde n\'est pas terminée. Réessaie dans un instant.'); return false; } try { sessionStorage.setItem('open', JSON.stringify({ ids: chapters.map(c => c.id), cur: cur ? [cur.ch.id, cur.ch.pages.indexOf(cur)] : null })); } catch {} leaving = true; return true; }
 const site = setupSite({ isMobile: () => MOBILE, el, api, toast, translateLive, piece, engines, leave, HOME, conf, saveConf, $, models: () => [['', 'Hors ligne', 1], ...Object.keys(LABEL).filter(m => models[m]).map(m => [m, LABEL[m], keys[models[m].provider] ? 1 : 0])], setModel(m) { if (m && !keys[models[m]?.provider]) return; conf.model = m; $('#eng').value = m; saveConf(); } });
 const live = setupLive({ $, el, toast, translateLive, H, site: site.ui }); live.setRender(render);
-function view(v) { $('#live').hidden = v !== 'live'; $('#tl').setAttribute('aria-pressed', v === 'live'); $('#add').hidden = $('#go').hidden = $('#exp').hidden = v === 'live'; $('#work').hidden = v !== 'work'; $('#browse').hidden = v !== 'browse'; $('#tw').setAttribute('aria-pressed', v === 'work'); $('#tb').setAttribute('aria-pressed', v === 'browse'); if (v === 'browse') browse.open(); else if (cur?.w) { size(); boxes(); } }
-$('#tw').onclick = () => view('work'); $('#tb').onclick = () => view('browse'); $('#tl').onclick = () => view('live');
+function view(v) { $('#live').hidden = v !== 'live'; $('#conv').hidden = v !== 'conv'; $('#tc').setAttribute('aria-pressed', v === 'conv'); document.body.classList.toggle('vc', v === 'conv'); if (v === 'conv') conv.draw(); $('#tl').setAttribute('aria-pressed', v === 'live'); $('#add').hidden = $('#go').hidden = $('#exp').hidden = v === 'live' || v === 'conv'; $('#work').hidden = v !== 'work'; $('#browse').hidden = v !== 'browse'; $('#tw').setAttribute('aria-pressed', v === 'work'); $('#tb').setAttribute('aria-pressed', v === 'browse'); if (v === 'browse') browse.open(); else if (cur?.w) { size(); boxes(); } }
+const conv = setupConvert({ $, el, H, TOKEN, toast, clean, coll, exportDone, save, isMobile: () => MOBILE, DEVICE: () => DEVICE, stopped: () => stop, setOut: l => { lastOut = l; }, begin() { if (busy || batching) { toast('Attends la fin du travail en cours.'); return false; } busy = true; stop = false; lock(); $('#prog').hidden = false; $('.bar i').style.width = 0; $('#ptxt').textContent = 'Préparation…'; return true; }, end() { busy = false; $('#prog').hidden = true; lock(); } });
+window.bulleConv = conv.add; $('#tc').onclick = () => view('conv'); $('#tw').onclick = () => view('work'); $('#tb').onclick = () => view('browse'); $('#tl').onclick = () => view('live');
 
 // --- Commandes
 const setFr = v => { showFr = v; $('#vfr').setAttribute('aria-pressed', v); $('#ven').setAttribute('aria-pressed', !v); redraw(); };
@@ -451,7 +454,7 @@ $('#prev').onclick = () => step(-1); $('#next').onclick = () => step(1); $('#zp'
 addEventListener('keydown', e => { if (e.key === 'Escape') drawing(false); if (/TEXTAREA|INPUT/.test(e.target.tagName) || !cur || $('#dlg').open || $('#work').hidden) return; if (e.key === 'ArrowLeft') step(-1); if (e.key === 'ArrowRight') step(1); });
 addEventListener('resize', () => { if (cur?.w) { size(); boxes(); } });
 addEventListener('dragover', e => { e.preventDefault(); document.body.classList.add('drop'); }); addEventListener('dragleave', e => { if (!e.relatedTarget) document.body.classList.remove('drop'); });
-addEventListener('drop', e => { e.preventDefault(); document.body.classList.remove('drop'); if (e.dataTransfer.files.length) addFiles(e.dataTransfer.files); });
+addEventListener('drop', e => { e.preventDefault(); document.body.classList.remove('drop'); if (!$('#conv').hidden) conv.drop(e.dataTransfer); else if (e.dataTransfer.files.length) addFiles(e.dataTransfer.files); });
 addEventListener('beforeunload', e => { flushSaves(); if (!leaving && (pend || busy || saveBad)) e.preventDefault(); });
 Promise.all([fontsOK, document.fonts.load('700 20px Lettrage')]).then(() => cur && redraw());
 if (TOKEN) api('api/series', 'GET').then(r => series = r).catch(() => {}).finally(async () => {

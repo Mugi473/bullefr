@@ -8,8 +8,8 @@
 <key>CFBundleName</key><string>BulleFR</string>
 <key>CFBundleDisplayName</key><string>BulleFR</string>
 <key>CFBundlePackageType</key><string>APPL</string>
-<key>CFBundleShortVersionString</key><string>1.2</string>
-<key>CFBundleVersion</key><string>3</string>
+<key>CFBundleShortVersionString</key><string>1.3</string>
+<key>CFBundleVersion</key><string>4</string>
 <key>CFBundleURLTypes</key><array><dict><key>CFBundleURLName</key><string>fr.bullefr.lier</string><key>CFBundleURLSchemes</key><array><string>bullefr</string></array></dict></array>
 <key>LSRequiresIPhoneOS</key><true/>
 <key>MinimumOSVersion</key><string>17.0</string>
@@ -26,9 +26,10 @@
 <key>NSLocalNetworkUsageDescription</key><string>Pour traduire avec Gemma sur ton PC, et lire tes mangas depuis ton serveur (Komga, Kavita).</string>
 <key>CFBundleDocumentTypes</key><array><dict>
 <key>CFBundleTypeName</key><string>Manga ou comics</string><key>LSHandlerRank</key><string>Alternate</string><key>CFBundleTypeRole</key><string>Viewer</string>
-<key>LSItemContentTypes</key><array><string>fr.bullefr.cbz</string><string>fr.bullefr.cbr</string><string>public.zip-archive</string><string>org.idpf.epub-container</string><string>com.adobe.pdf</string></array></dict></array>
+<key>LSItemContentTypes</key><array><string>fr.bullefr.cbz</string><string>fr.bullefr.cbr</string><string>fr.bullefr.cb7</string><string>public.tar-archive</string><string>public.zip-archive</string><string>org.idpf.epub-container</string><string>com.adobe.pdf</string></array></dict></array>
 <key>UTImportedTypeDeclarations</key><array>
 <dict><key>UTTypeIdentifier</key><string>fr.bullefr.cbz</string><key>UTTypeDescription</key><string>Comics CBZ</string><key>UTTypeConformsTo</key><array><string>public.data</string></array><key>UTTypeTagSpecification</key><dict><key>public.filename-extension</key><array><string>cbz</string></array></dict></dict>
 <dict><key>UTTypeIdentifier</key><string>fr.bullefr.cbr</string><key>UTTypeDescription</key><string>Comics CBR</string><key>UTTypeConformsTo</key><array><string>public.data</string></array><key>UTTypeTagSpecification</key><dict><key>public.filename-extension</key><array><string>cbr</string><string>rar</string></array></dict></dict>
+<dict><key>UTTypeIdentifier</key><string>fr.bullefr.cb7</string><key>UTTypeDescription</key><string>Comics CB7 ou CBT</string><key>UTTypeConformsTo</key><array><string>public.data</string></array><key>UTTypeTagSpecification</key><dict><key>public.filename-extension</key><array><string>cb7</string><string>7z</string><string>cbt</string></array></dict></dict>
 </array>
 </dict></plist>
