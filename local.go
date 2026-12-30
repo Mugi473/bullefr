@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"regexp"
 	"strconv"
 	"strings"
 	"sync/atomic"
@@ -76,6 +77,102 @@ func localTranslate(ctx context.Context, q trReq, sys, user string) (*trRes, *ap
 		sys += "\n\nRéponds en JSON. Dans \"a_scene\", dis en 40 mots au plus qui parle à qui, sur quel ton, et si un « you » est général. Dans \"bulles\", chaque clé est l'identifiant d'une bulle sur trois chiffres (b000 pour l'id 0, b001 pour l'id 1...) et sa valeur est uniquement la traduction française de cette bulle."
 	}
 	return localAsk(ctx, q, sys, user, schema, ids, q.Style == "libre" && !q.Vary)
+}
+
+// TranslateGemma n'a appris qu'une seule consigne et ne rend que du texte : des répliques numérotées, sans schéma.
+const plainHead = "You are a professional English (en) to French (fr) translator. Your goal is to accurately convey the meaning and nuances of the original English text while adhering to French grammar, vocabulary, and cultural sensitivities.\nProduce only the French translation, without any additional explanations or commentary. Please translate the following English text into French:\n\n\n"
+
+func plainAsk(ctx context.Context, name, text string, temp float64) (string, *apiErr) {
+	for try := 0; ; try++ {
+		res, e := localDo(ctx, "POST", "/api/chat", map[string]any{"model": name, "stream": false, "keep_alive": "10m",
+			"options":  map[string]any{"num_ctx": 4096, "num_predict": 1500, "temperature": temp},
+			"messages": []any{map[string]any{"role": "user", "content": plainHead + text}}})
+		if e != nil {
+			if ctx.Err() == nil && try == 0 && startOllama() && localWait(ctx, 20*time.Second) {
+				continue
+			}
+			return "", &apiErr{Kind: "local", Msg: "L'IA locale ne répond pas : Ollama n'est pas lancé."}
+		}
+		b, e := io.ReadAll(io.LimitReader(res.Body, 4<<20))
+		res.Body.Close()
+		if e != nil {
+			return "", &apiErr{Kind: "local", Msg: "L'IA locale a été interrompue."}
+		}
+		if res.StatusCode != 200 {
+			return "", localErr(res.StatusCode, b)
+		}
+		localUsed.Store(name)
+		var r struct{ Message struct{ Content string } }
+		json.Unmarshal(b, &r)
+		return strings.TrimSpace(r.Message.Content), nil
+	}
+}
+
+var numbered = regexp.MustCompile(`^\s*(\d+)\s*[.):]\s*(.+)$`)
+
+func localPlain(ctx context.Context, q trReq) (*trRes, *apiErr) {
+	only := map[int]bool{}
+	for _, i := range q.Only {
+		only[i] = true
+	}
+	var l []bubble
+	for _, b := range q.Bubbles {
+		if len(only) == 0 || only[b.ID] {
+			b.EN = strings.Join(strings.Fields(b.EN), " ")
+			l = append(l, b)
+		}
+	}
+	out := &trRes{}
+	if q.Vary && len(l) > 0 {
+		for i := 0; i < 3; i++ {
+			t, e := plainAsk(ctx, q.Model, l[0].EN, 0.7+0.2*float64(i))
+			if e != nil {
+				return nil, e
+			}
+			if t != "" && !strings.Contains(t, "\n") {
+				out.V = append(out.V, t)
+			}
+		}
+		return out, nil
+	}
+	for len(l) > 0 {
+		n := min(12, len(l))
+		g, s := l[:n], ""
+		l = l[n:]
+		for i, b := range g {
+			s += strconv.Itoa(i+1) + ". " + b.EN + "\n"
+		}
+		got := map[int]string{}
+		if n > 1 {
+			t, e := plainAsk(ctx, q.Model, strings.TrimSpace(s), 0.2)
+			if e != nil {
+				return nil, e
+			}
+			for _, x := range strings.Split(t, "\n") {
+				if m := numbered.FindStringSubmatch(x); m != nil {
+					if k, _ := strconv.Atoi(m[1]); k > 0 && k <= n && got[k-1] == "" {
+						got[k-1] = strings.TrimSpace(m[2])
+					}
+				}
+			}
+		}
+		for i, b := range g { // une réplique oubliée est redemandée seule
+			if got[i] == "" {
+				t, e := plainAsk(ctx, q.Model, b.EN, 0.2)
+				if e != nil {
+					return nil, e
+				}
+				got[i] = strings.Join(strings.Fields(t), " ")
+			}
+			if got[i] != "" {
+				out.T = append(out.T, bubble{ID: b.ID, FR: got[i]})
+			}
+		}
+	}
+	if len(out.T) == 0 && len(q.Bubbles) > 0 {
+		return nil, &apiErr{Kind: "refus", Msg: "Réponse de l'IA locale inutilisable pour cette page."}
+	}
+	return out, nil
 }
 
 const polish = `Tu es l'adaptateur final d'un manga pour son édition française. On te donne, pour chaque bulle, l'anglais et un premier jet français souvent trop collé à l'anglais.

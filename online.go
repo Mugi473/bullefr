@@ -12,6 +12,7 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
+	"sync/atomic"
 	"time"
 )
 
@@ -21,14 +22,18 @@ type siteRef struct {
 	M string `json:"m"`
 }
 type config struct {
-	Model string    `json:"model"` // "" = hors ligne
-	Cap   float64   `json:"cap"`   // plafond en dollars par lancement
-	Lib   string    `json:"lib"`   // dossier de la bibliothèque
-	Off   []string  `json:"off"`   // sources désactivées
-	Sep   bool      `json:"sep"`   // sites dans une fenêtre à part
-	Sites []siteRef `json:"sites"` // sites ajoutés par l'utilisateur
-	Style *string   `json:"style"` // style de traduction, libre par défaut
-	Watch bool      `json:"watch"` // traduire seul les nouveaux chapitres de la bibliothèque
+	Model  string    `json:"model"`            // "" = hors ligne
+	Cap    float64   `json:"cap"`              // plafond en dollars par lancement
+	Lib    string    `json:"lib"`              // dossier de la bibliothèque
+	Off    []string  `json:"off"`              // sources désactivées
+	Sep    bool      `json:"sep"`              // sites dans une fenêtre à part
+	Sites  []siteRef `json:"sites"`            // sites ajoutés par l'utilisateur
+	Style  *string   `json:"style"`            // style de traduction, libre par défaut
+	Watch  bool      `json:"watch"`            // traduire seul les nouveaux chapitres de la bibliothèque
+	Regles *bool     `json:"regles,omitempty"` // consignes de style pour DeepL, oui par défaut
+	Relais *string   `json:"relais,omitempty"` // traducteur qui prend la suite ; vide = hors ligne
+	Vite   bool      `json:"vite,omitempty"`   // Gemma en une passe sur ce PC
+	Caches []string  `json:"caches"`           // traducteurs retirés de la liste
 }
 
 type model struct {
@@ -49,7 +54,7 @@ func models() map[string]model {
 		"gemini-3.8-flash": f, "gemini-3.5-flash-lite": {"gemini", 0.30, 2.50},
 		"deepl": {"deepl", 27.5, 0},
 		// IA locale : gratuite, noms de la bibliothèque Ollama
-		"gemma4:26b-a4b-it-qat": {"local", 0, 0}, "gemma4:12b-it-qat": {"local", 0, 0}, "gemma4:31b-it-qat": {"local", 0, 0}}
+		"gemma4:26b-a4b-it-qat": {"local", 0, 0}, "gemma4:12b-it-qat": {"local", 0, 0}, "gemma4:31b-it-qat": {"local", 0, 0}, "translategemma:12b": {"local", 0, 0}}
 	if mobile {
 		for k, m := range l {
 			if m.Provider == "local" {
@@ -178,18 +183,19 @@ type person struct {
 	D string `json:"details,omitempty"`
 }
 type trReq struct {
-	Model    string   `json:"model"`
-	Serie    string   `json:"serie"`
-	Notes    string   `json:"notes"`
-	Previous []bubble `json:"previous"`
-	Bubbles  []bubble `json:"bubbles"`
-	Only     []int    `json:"only"`
-	Terms    []term   `json:"terms"`
-	People   []person `json:"people"`
-	Rel      []string `json:"rel"`   // « Luffy et Nami se tutoient »
-	Vary     bool     `json:"vary"`  // plusieurs versions d'une seule bulle (la première de Only)
-	Style    string   `json:"style"` // libre, fidele, vide = naturel
-	Now      string   `json:"now"`   // version déjà affichée
+	Model     string   `json:"model"`
+	Serie     string   `json:"serie"`
+	Notes     string   `json:"notes"`
+	Previous  []bubble `json:"previous"`
+	Bubbles   []bubble `json:"bubbles"`
+	Only      []int    `json:"only"`
+	Terms     []term   `json:"terms"`
+	People    []person `json:"people"`
+	Rel       []string `json:"rel"`       // « Luffy et Nami se tutoient »
+	Vary      bool     `json:"vary"`      // plusieurs versions d'une seule bulle (la première de Only)
+	Style     string   `json:"style"`     // libre, fidele, vide = naturel
+	Now       string   `json:"now"`       // version déjà affichée
+	Consignes []string `json:"consignes"` // règles de style envoyées à DeepL avec le texte
 }
 type trRes struct {
 	T     []bubble `json:"t"`
@@ -293,7 +299,11 @@ func call(ctx context.Context, p, method, path, key string, body any) ([]byte, *
 				s, _ := strconv.Atoi(string(m[1]))
 				w = time.Duration(s+1) * time.Second
 			}
-			if w <= 65*time.Second {
+			most := 65 * time.Second
+			if mobile { // on lit : mieux vaut passer le relais que faire attendre
+				most = 20 * time.Second
+			}
+			if w <= most {
 				select {
 				case <-ctx.Done():
 				case <-time.After(w):
@@ -402,6 +412,9 @@ func ask(ctx context.Context, p, name, key, system, user string, schema any) (tx
 	return
 }
 
+// Si DeepL refuse les consignes (formule ou langue), on s'en passe jusqu'à la fermeture
+var sansConsignes atomic.Bool
+
 func deepl(ctx context.Context, key string, q trReq) (*trRes, *apiErr) {
 	want := map[int]bool{}
 	for _, i := range q.Only {
@@ -433,18 +446,37 @@ func deepl(ctx context.Context, key string, q trReq) (*trRes, *apiErr) {
 	}
 	for i := 0; i < len(texts); i += 50 {
 		part := texts[i:min(i+50, len(texts))]
-		b, e := call(ctx, "deepl", "POST", "/v2/translate", key, map[string]any{"text": part, "source_lang": "EN", "target_lang": "FR", "formality": tone, "context": strings.Join(all, " ")})
+		body := map[string]any{"text": part, "source_lang": "EN", "target_lang": "FR", "formality": tone, "context": strings.Join(all, " "), "show_billed_characters": true}
+		guided := len(q.Consignes) > 0 && !sansConsignes.Load()
+		if guided {
+			body["custom_instructions"] = q.Consignes
+		}
+		b, e := call(ctx, "deepl", "POST", "/v2/translate", key, body)
+		if e != nil && guided && e.Kind == "autre" {
+			delete(body, "custom_instructions")
+			if b, e = call(ctx, "deepl", "POST", "/v2/translate", key, body); e == nil {
+				sansConsignes.Store(true)
+			}
+		}
 		if e != nil {
 			e.cost = out.Cost
 			return nil, e
 		}
-		var r struct{ Translations []struct{ Text string } }
+		var r struct {
+			Translations []struct {
+				Text   string
+				Billed int `json:"billed_characters"`
+			}
+		}
 		if json.Unmarshal(b, &r) != nil || len(r.Translations) != len(part) {
 			return nil, &apiErr{Kind: "refus", Msg: "Réponse de DeepL inutilisable pour cette page.", cost: out.Cost}
 		}
 		for k, t := range r.Translations {
 			out.T = append(out.T, bubble{ID: ids[i+k], FR: t.Text})
 			n := len([]rune(part[k]))
+			if t.Billed > 0 { // le décompte de DeepL fait foi
+				n = t.Billed
+			}
 			out.Chars += n
 			if !strings.HasSuffix(key, ":fx") {
 				out.Cost += float64(n) * models()["deepl"].In / 1e6
@@ -489,6 +521,9 @@ func translate(ctx context.Context, key string, q trReq) (*trRes, *apiErr) {
 	}
 	user, _ := json.Marshal(in)
 	if m.Provider == "local" {
+		if strings.HasPrefix(q.Model, "translategemma") {
+			return localPlain(ctx, q)
+		}
 		return localTranslate(ctx, q, sys, string(user))
 	}
 	str, integer := map[string]any{"type": "string"}, map[string]any{"type": "integer"}
