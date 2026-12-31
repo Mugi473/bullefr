@@ -29,12 +29,14 @@ import (
 const linkPort = 8318
 
 type linkReq struct {
-	Op   string `json:"op"` // bonjour, traduire
-	TS   int64  `json:"ts"`
-	Name string `json:"name,omitempty"`
-	Q    *trReq `json:"q,omitempty"`
+	Op   string   `json:"op"` // bonjour, traduire, aide
+	A    *aideReq `json:"a,omitempty"`
+	TS   int64    `json:"ts"`
+	Name string   `json:"name,omitempty"`
+	Q    *trReq   `json:"q,omitempty"`
 }
 type linkRes struct {
+	A      *aideRes `json:"a,omitempty"`
 	Name   string   `json:"name"`
 	Up     bool     `json:"up"`
 	Models []string `json:"models"`
@@ -219,6 +221,23 @@ func linkServe(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		reply(linkRes{T: t})
+	case "aide":
+		if q.A == nil || models()[q.A.Model].Provider != "local" {
+			reply(linkRes{Kind: "local", Msg: "Ce modèle n'est pas disponible sur le PC."})
+			return
+		}
+		select {
+		case linkBusy <- struct{}{}:
+			defer func() { <-linkBusy }()
+		case <-r.Context().Done():
+			return
+		}
+		a, e := aide(r.Context(), "", *q.A)
+		if e != nil {
+			reply(linkRes{Kind: e.Kind, Msg: "Sur le PC : " + e.Msg})
+			return
+		}
+		reply(linkRes{A: a})
 	default:
 		no()
 	}

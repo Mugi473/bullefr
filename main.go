@@ -134,6 +134,7 @@ func handler(token, host string) http.Handler {
 		}
 	}))
 	onlineRoutes(mux, auth)
+	aideRoutes(mux, auth)
 	storeRoutes(mux, auth)
 	sourceRoutes(mux, auth)
 	phoneRoutes(mux, auth)

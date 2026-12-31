@@ -182,20 +182,27 @@ type person struct {
 	G string `json:"genre,omitempty"` // homme, femme
 	D string `json:"details,omitempty"`
 }
+type example struct {
+	EN    string `json:"en"`
+	Avant string `json:"avant"`
+	FR    string `json:"fr"`
+}
 type trReq struct {
-	Model     string   `json:"model"`
-	Serie     string   `json:"serie"`
-	Notes     string   `json:"notes"`
-	Previous  []bubble `json:"previous"`
-	Bubbles   []bubble `json:"bubbles"`
-	Only      []int    `json:"only"`
-	Terms     []term   `json:"terms"`
-	People    []person `json:"people"`
-	Rel       []string `json:"rel"`       // « Luffy et Nami se tutoient »
-	Vary      bool     `json:"vary"`      // plusieurs versions d'une seule bulle (la première de Only)
-	Style     string   `json:"style"`     // libre, fidele, vide = naturel
-	Now       string   `json:"now"`       // version déjà affichée
-	Consignes []string `json:"consignes"` // règles de style envoyées à DeepL avec le texte
+	Model     string    `json:"model"`
+	Serie     string    `json:"serie"`
+	Notes     string    `json:"notes"`
+	Previous  []bubble  `json:"previous"`
+	Bubbles   []bubble  `json:"bubbles"`
+	Only      []int     `json:"only"`
+	Terms     []term    `json:"terms"`
+	People    []person  `json:"people"`
+	Rel       []string  `json:"rel"`       // « Luffy et Nami se tutoient »
+	Vary      bool      `json:"vary"`      // plusieurs versions d'une seule bulle (la première de Only)
+	Style     string    `json:"style"`     // libre, fidele, vide = naturel
+	Now       string    `json:"now"`       // version déjà affichée
+	Consignes []string  `json:"consignes"` // règles de style envoyées à DeepL avec le texte
+	Histoire  string    `json:"histoire"`  // résumé des chapitres d'avant
+	Exemples  []example `json:"exemples"`  // corrections faites à la main dans cette série
 }
 type trRes struct {
 	T     []bubble `json:"t"`
@@ -507,6 +514,14 @@ func translate(ctx context.Context, key string, q trReq) (*trRes, *apiErr) {
 		in["tutoiement_vouvoiement"] = q.Rel
 	}
 	sys := system
+	if q.Histoire != "" {
+		in["resume_des_chapitres_precedents"] = q.Histoire
+		sys += "\n\n« resume_des_chapitres_precedents » rappelle l'histoire : sers-t'en pour savoir qui parle, le genre des personnages, le tutoiement et les sous-entendus. Ne le recopie jamais dans une bulle."
+	}
+	if len(q.Exemples) > 0 {
+		in["corrections_du_lecteur"] = q.Exemples
+		sys += "\n\n« corrections_du_lecteur » montre des répliques de cette série corrigées par le lecteur (« avant », puis « fr », la version voulue). Inspire-toi de ses choix : ton, longueur, vocabulaire, surnoms."
+	}
 	switch q.Style {
 	case "libre":
 		sys += freeStyle
